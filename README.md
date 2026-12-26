@@ -214,3 +214,11 @@ MIT License
 - [SHL](https://www.shl.com) for the comprehensive assessment catalog
 - [Sentence Transformers](https://www.sbert.net/) for the embedding models
 - [Groq](https://groq.com/) for providing free LLM API access
+
+## Interactive browser demo
+
+[Open SHL assessment finder](https://portfoliork-gamma.vercel.app/demos/recommendation-engine.html)
+
+Search the indexed assessment names by keyword and filter by delivery method. This lightweight catalog browser uses the saved project dataset. The full Python pipeline adds embedding search and LLM re-ranking.
+
+Open [the standalone HTML file](browser-demo/index.html) locally to try it offline. It runs entirely in the browser without a server, account or API key.
