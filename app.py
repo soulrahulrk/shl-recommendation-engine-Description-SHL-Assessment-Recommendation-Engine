@@ -57,6 +57,30 @@ st.markdown("""
     .hard-skill {
         background-color: #FF9800;
     }
+
+    .stApp { --brand:#096a9f; --card-line:color-mix(in srgb,currentColor 14%, transparent); }
+    [data-testid="stMainBlockContainer"] {max-width:1260px; padding-top:4.5rem;}
+    [data-testid="stSidebar"] {border-right:1px solid var(--card-line)}
+    [data-testid="stSidebar"] h2 {font-size:1.25rem; letter-spacing:-.03em}
+    .stApp h1,.stApp h2,.stApp h3{letter-spacing:-.035em;line-height:1.2;text-wrap:balance}
+    [data-testid="stMetric"] {border:1px solid var(--card-line);padding:1.1rem;border-radius:16px;background:color-mix(in srgb,var(--brand) 5%,transparent)}
+    [data-testid="stMetricValue"]{font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+    .stApp .stButton>button,.stApp .stDownloadButton>button{min-height:44px;border-radius:10px;font-weight:600}
+    .stApp .stTabs [role="tab"]{padding:0 14px;min-height:44px}
+    .stApp .stTabs [aria-selected="true"]{color:var(--brand);font-weight:650}
+    .stApp .stTabs [data-baseweb="tab-highlight"]{background:var(--brand)}
+    .studio-head{background:radial-gradient(#9ad9ff25 1px,transparent 1.7px) 0 0/18px 18px,linear-gradient(110deg,#092f4a,#04537d);border-radius:22px;padding:clamp(22px,4vw,48px);margin:0 0 20px;overflow:hidden}
+    .stApp .studio-head h1{color:white!important;font-size:clamp(29px,4vw,50px)!important;padding:8px 0 12px;letter-spacing:-.045em}
+    .studio-head p{color:#f2f5ff;font-size:16px;margin:0;max-width:620px}
+    .studio-head strong{font-size:12px;letter-spacing:.11em;color:#e6eeff;text-transform:uppercase}
+    @media(max-width:620px){[data-testid="stMainBlockContainer"]{padding-inline:1rem}.stApp .stTabs [role="tab"]{padding-inline:8px}}
+    @media(prefers-reduced-motion:reduce){.stApp *{transition:none!important;animation:none!important}}
+
+    .recommendation-card{border:1px solid var(--card-line);background:color-mix(in srgb,var(--brand) 5%,transparent);border-radius:16px;padding:22px;margin:16px 0}
+    .test-type-badge{background:#126254;font-size:13px;padding:5px 10px;display:inline-block}
+    .test-type-badge.soft-skill{background:#125889}.test-type-badge.hard-skill{background:#934011}
+    .stTextArea textarea {padding:18px;line-height:1.6}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -128,16 +152,11 @@ def recommend(query: str, top_k: int = 10, use_llm: bool = True) -> list:
 # Main UI
 def main():
     # Header
-    st.title("🎯 SHL Assessment Recommendation Engine")
-    st.markdown("""
-    Find the perfect SHL assessments for your hiring needs. Enter a job description 
-    or requirements below, and get intelligent recommendations powered by semantic search 
-    and LLM re-ranking.
-    """)
-    
+    st.markdown("""<div class="studio-head"><strong>Assessment catalog</strong><h1>Find an assessment</h1><p>Describe the role, experience level and skills to get a ranked shortlist of SHL assessments.</p></div>""", unsafe_allow_html=True)
+
     # Sidebar settings
     with st.sidebar:
-        st.header("⚙️ Settings")
+        st.header("Search settings")
         
         top_k = st.slider("Number of recommendations", 1, 20, 10)
         use_llm = st.checkbox("Use LLM re-ranking", value=True, 
@@ -168,7 +187,7 @@ def main():
             st.warning("⚠ LLM reranker not available")
     
     # Input section
-    st.header("📝 Enter Your Requirements")
+    st.header("Role requirements")
     
     tab1, tab2 = st.tabs(["Text Input", "Example Queries"])
     
@@ -203,7 +222,7 @@ def main():
             recommendations, method = recommend(query, top_k=top_k, use_llm=use_llm)
         
         st.markdown("---")
-        st.header("🎯 Recommended Assessments")
+        st.header("Recommended assessments")
         st.caption(f"Method: {method.replace('_', ' ').title()}")
         
         if not recommendations:
