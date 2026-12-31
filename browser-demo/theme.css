@@ -308,3 +308,36 @@ h1 {
 .entry p {
   overflow-wrap: anywhere;
 }
+
+.model-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 15px;
+  margin: 15px 0 22px;
+}
+.model-control label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.model-control input {
+  width: 18px;
+  height: 18px;
+  accent-color: #83deff;
+}
+.model-control span {
+  color: #d4edff;
+  font-size: 13px;
+}
+.fallback {
+  padding: 12px;
+  background: #fff4d8;
+  border-radius: 10px;
+  margin-bottom: 18px;
+}
+.export-line {
+  margin: -4px 0 16px;
+  font-size: 14px;
+}

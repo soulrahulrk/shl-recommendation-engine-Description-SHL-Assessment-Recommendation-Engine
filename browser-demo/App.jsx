@@ -30,6 +30,7 @@ export default function App() {
   const [duration, time] = useState(''),
     [kind, filter] = useState('');
   const [submitted, submit] = useState(isFile ? null : examples[0][1]);
+  const [llm, enable] = useState(false);
   const [page, more] = useState(1);
   const browse = submitted === null;
   const query = q.trim();
@@ -46,7 +47,12 @@ export default function App() {
     })) ?? catalog;
   const result = useService(
     '/recommend',
-    { query: submitted, max_duration: Number(duration) || null, test_type: kind || null },
+    {
+      query: submitted,
+      use_llm: llm,
+      max_duration: Number(duration) || null,
+      test_type: kind || null,
+    },
     !browse && !changed
   );
   const words = query
@@ -68,6 +74,7 @@ export default function App() {
     more(1);
   }
   function all() {
+    enable(false);
     search('');
     time('');
     filter('');
@@ -155,6 +162,20 @@ export default function App() {
               </button>
             )}
           </div>
+          {!isFile && !browse && (
+            <div className="model-control">
+              <label>
+                <input
+                  id="llm"
+                  type="checkbox"
+                  checked={llm}
+                  onChange={(e) => enable(e.target.checked)}
+                />{' '}
+                AI reranking
+              </label>
+              <span>Optional · Sends job text to NVIDIA via Vercel. Omit personal details.</span>
+            </div>
+          )}
         </form>
         {!isFile && (
           <div className="suggest flex">
@@ -183,7 +204,15 @@ export default function App() {
           <small>
             {browse
               ? 'Saved catalog · Name search'
-              : 'Server ranking · ' + catalog.length + ' assessments'}
+              : result.data
+                ? (result.data.llm_status === 'applied' ? 'Nemotron reranked · ' : '') +
+                  (result.data.retrieval === 'hybrid'
+                    ? 'MiniLM + keyword search'
+                    : 'Keyword search') +
+                  (result.data.max_duration != null
+                    ? ' · ≤ ' + result.data.max_duration + ' min'
+                    : '')
+                : '377 assessments'}
           </small>
         </div>
         {isFile && (
@@ -194,6 +223,18 @@ export default function App() {
             </a>
           </p>
         )}
+        {!browse &&
+          !changed &&
+          llm &&
+          result.data &&
+          !['applied', 'not_needed'].includes(result.data.llm_status) && (
+            <div className="fallback" role="status">
+              AI reranking unavailable. Showing the original search results.{' '}
+              <button className="action" onClick={result.retry}>
+                Retry AI
+              </button>
+            </div>
+          )}
         {changed && (
           <p>
             {query
@@ -216,6 +257,25 @@ export default function App() {
           <small className="source-note">
             December 2025 catalog · Some SHL links now open a broader product page.
           </small>
+        )}
+        {!browse && hits.length > 0 && (
+          <div className="export-line">
+            <button
+              className="action"
+              onClick={() => {
+                const blob = new Blob([JSON.stringify(result.data, null, 2)], {
+                  type: 'application/json',
+                });
+                const el = document.createElement('a');
+                el.href = URL.createObjectURL(blob);
+                el.download = 'assessment-shortlist.json';
+                el.click();
+                setTimeout(() => URL.revokeObjectURL(el.href), 5000);
+              }}
+            >
+              Export shortlist ↓
+            </button>
+          </div>
         )}
         {hits.map((d, i) => (
           <article key={d.url} className="entry">

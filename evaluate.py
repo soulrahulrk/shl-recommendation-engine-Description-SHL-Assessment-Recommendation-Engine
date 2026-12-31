@@ -294,21 +294,26 @@ if __name__ == "__main__":
     parser.add_argument("--compare", action="store_true",
                        help="Compare semantic-only vs semantic+LLM")
     
+    parser.add_argument("--hybrid", action="store_true", help="Evaluate MiniLM with lexical retrieval")
     args = parser.parse_args()
     
-    if args.catalog:
+    if args.catalog or args.hybrid:
         from shl_service import recommend
 
+        index=None
+        if args.hybrid:
+            from shl_service.semantic import SemanticIndex
+            index=SemanticIndex()
         class CatalogRanker:
             def recommend(self, query, top_k):
-                return {"recommendations": recommend(query, limit=top_k), "method": "catalog"}
+                return {"recommendations": recommend(query, limit=top_k, vector_store=index), "method": "catalog"}
 
         records = load_ground_truth(args.dataset)
         if not records:
             parser.error("The training sheet contains no labeled queries.")
         report = evaluate_pipeline(CatalogRanker(), records, verbose=False)
         misses = sum(row["recall_at_k"] == 0 for row in report["query_results"])
-        print(f"Catalog Mean Recall@10 on {len(records)} training queries: "
+        print(f"{'Hybrid' if args.hybrid else 'Catalog'} Mean Recall@10 on {len(records)} training queries: "
               f"{report['mean_recall_at_k']:.2%}. Zero-hit queries: {misses}.")
     elif args.compare:
         compare_methods(args.dataset)

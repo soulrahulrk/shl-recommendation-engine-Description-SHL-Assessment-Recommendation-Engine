@@ -16,7 +16,7 @@ def client(monkeypatch):
 def test_startup_and_pagination(client):
     assert client.get("/").status_code == 200
     info = client.get("/health").json()
-    assert info["total_assessments"] == 377 and info["mode"] == "catalog"
+    assert info["total_assessments"] == 377 and info["mode"] == "hybrid"
     assert len(client.get("/assessments?offset=375&limit=4").json()["assessments"]) == 2
     assert client.get("/assessments?limit=-2").status_code == 422
 
@@ -81,3 +81,34 @@ def test_unknown_model_links_are_ignored():
             return {"recommendations": [{"url": "https://invalid.example.org"}]}
 
     assert recommend("SQL", limit=1, reranker=Fake()) == recommend("SQL", limit=1)
+
+
+def test_fallback_and_constraints(client, monkeypatch):
+    from shl_service import rerank
+
+    monkeypatch.setattr(rerank, "configured", lambda: False)
+    request = {"query": "Python and SQL", "use_llm": True, "max_duration": 15}
+    result = client.post("/recommend", json=request).json()
+    assert result["llm_status"] == "unavailable"
+    assert result["retrieval"] == "hybrid"
+    assert result["recommended_assessments"]
+    assert all(r["duration"] <= 15 for r in result["recommended_assessments"])
+
+
+def test_model_cannot_add_records():
+    from shl_service.rerank import parse_order
+
+    assert parse_order("[2,3,1]", 3) == [1, 2, 0]
+    for s in ("[1,2,3,4]", "[2,2,1]", "error", "[0,2,1]"):
+        with pytest.raises(ValueError):
+            parse_order(s, 3)
+
+
+def test_semantic_queries(client):
+    result = client.post(
+        "/recommend", json={"query": "A software engineer using SQL for relational databases"}
+    )
+    assert result.status_code == 200
+    assert result.json()["retrieval"] == "hybrid"
+    assert any("SQL" in r["name"] for r in result.json()["recommended_assessments"])
+    assert result.json()["llm_status"] == "off"

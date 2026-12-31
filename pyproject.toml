@@ -2,7 +2,7 @@
 name = "shl-finder-rk"
 version = "2.0.0"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.32,<1", "pydantic>=2.10,<3"]
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.32,<1", "pydantic>=2.10,<3", "onnxruntime==1.32.0", "numpy>=2,<3", "tokenizers==0.23.3"]
 
 [tool.vercel]
 entrypoint = "api:app"

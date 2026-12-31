@@ -102,6 +102,13 @@ _STOP = {
     "your",
 }
 _ALIAS = {
+    "coo": "executive",
+    "ceo": "executive",
+    "cfo": "executive",
+    "cto": "executive",
+    "admin": "administrative",
+    "culturally": "culture",
+    "advertisements": "advertising",
     "js": "javascript",
     "py": "python",
     "dotnet": ".net",
@@ -139,7 +146,14 @@ _RELATED = {
     "analyst": ("numerical", "statistics", "excel", "sql"),
     "data": ("analytics",),
     "service": ("customer",),
-    "sales": ("selling",),
+    "sales": ("selling", "communication", "interpersonal", "customer"),
+    "marketing": ("advertising", "media", "writing"),
+    "administrative": ("computer", "typing", "office"),
+    "executive": ("personality", "leadership", "management"),
+    "consultant": ("communication", "verbal", "reasoning"),
+    "finance": ("numerical", "accounting"),
+    "recruiter": ("interview", "communication"),
+    "engineer": ("technical", "reasoning"),
     "communication": ("verbal", "interpersonal"),
     "reasoning": ("ability",),
 }
@@ -232,7 +246,7 @@ def _query_limit(query):
 
 def _validate(query, limit, max_duration, remote_only, adaptive_only, test_type):
     if not isinstance(query, str) or len(query) > MAX_QUERY or not any(c.isalpha() for c in query):
-        raise ValueError(f"Describe a role or skill in 1–{MAX_QUERY} characters.")
+        raise ValueError(f"Describe a role or skill in 1â€“{MAX_QUERY} characters.")
     if type(limit) is not int or not 1 <= limit <= 10:
         raise ValueError("limit must be an integer between 1 and 10.")
     if max_duration is not None and (type(max_duration) is not int or not 1 <= max_duration <= 600):
@@ -266,6 +280,7 @@ def recommend(
     test_type=None,
     vector_store=None,
     reranker=None,
+    candidate_limit=None,
 ):
     """Return catalog records only. Optional retrieval and ranking adapters are supplied by the host."""
     _validate(query, limit, max_duration, remote_only, adaptive_only, test_type)
@@ -274,7 +289,21 @@ def recommend(
     if inferred is not None:
         max_duration = min(inferred, max_duration) if max_duration is not None else inferred
 
-    if vector_store is not None:
+    if hasattr(vector_store, "similarity"):
+        similarities = vector_store.similarity(query)
+        lexical = {r["url"]: (score, skills) for score, r, skills in _rank(query)}
+        peak = max((s for s, _ in lexical.values()), default=1)
+        scored = []
+        for row in catalog():
+            url = row["url"]
+            raw, skills = lexical.get(url, (0, set()))
+            cosine = similarities[url]
+            if raw == 0 and cosine < 0.23:
+                continue
+            score = 0.70 * raw / peak + 0.30 * cosine
+            scored.append((score, row, skills))
+        scored.sort(key=lambda s: -s[0])
+    elif vector_store is not None:
         # Apply filters before truncation, even if the top semantic matches are ineligible.
         scored = [
             (row["similarity_score"], row, set())
@@ -297,11 +326,18 @@ def recommend(
         pool.append((score, row, skills))
 
     candidates, covered = [], set()
-    while pool and len(candidates) < (20 if reranker else limit):
+    while pool and len(candidates) < (candidate_limit or (20 if reranker else limit)):
         # Prefer a second requested skill over near-duplicate variants of the first one.
         idx = max(
             range(len(pool)),
-            key=lambda i: pool[i][0] * (0.48 if pool[i][2] and pool[i][2] <= covered else 1),
+            key=lambda i: (
+                pool[i][0]
+                * (
+                    (0.70 if vector_store is not None else 0.48)
+                    if pool[i][2] and pool[i][2] <= covered
+                    else 1
+                )
+            ),
         )
         _, row, skills = pool.pop(idx)
         candidates.append(row)
@@ -318,4 +354,4 @@ def recommend(
         except (KeyError, TypeError, ValueError, RuntimeError, OSError):
             # Invalid model output must never replace the original trusted records.
             pass
-    return [_result(row) for row in candidates[:limit]]
+    return [_result(row) for row in candidates[: candidate_limit or limit]]

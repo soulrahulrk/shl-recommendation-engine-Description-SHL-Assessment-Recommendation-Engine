@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 import shl_service as service
+from shl_service import rerank
 
 ROOT = Path(__file__).resolve().parent
 log = logging.getLogger(__name__)
@@ -19,28 +20,19 @@ log = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     service.catalog()
-    app.state.index = app.state.reranker = None
-    if os.environ.get("SHL_SEMANTIC") == "1":
+    app.state.index = None
+    if os.environ.get("SHL_SEMANTIC", "1") != "0":
         try:
-            from src.vector_store import SHLVectorStore
+            from shl_service.semantic import SemanticIndex
 
-            index = SHLVectorStore(data_dir=str(service.DATA_DIR))
-            index.build_index(["catalog_enriched.json"])
-            app.state.index = index
+            app.state.index = SemanticIndex()
         except (ImportError, OSError, ValueError, RuntimeError, TypeError):
             log.warning("Semantic retrieval unavailable. Using the catalog ranker.")
-    if os.environ.get("SHL_RERANK") == "1":
-        try:
-            from llm.rerank import LLMReranker
-
-            app.state.reranker = LLMReranker()
-        except (ImportError, OSError, ValueError, RuntimeError, TypeError):
-            log.warning("Optional reranking unavailable. Using retrieval scores.")
     yield
 
 
 app = FastAPI(title="SHL Assessment Recommender", version="2.0", lifespan=lifespan)
-app.state.index = app.state.reranker = None
+app.state.index = None
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -54,6 +46,10 @@ class RecommendRequest(BaseModel):
     query: str = Field(min_length=1, max_length=service.MAX_QUERY)
     limit: int = Field(default=10, ge=1, le=10)
     max_duration: int | None = Field(default=None, ge=1, le=600)
+    use_llm: bool = Field(
+        default=False,
+        description="Send a redacted job description and candidate excerpts to NVIDIA through Vercel AI Gateway for reranking.",
+    )
     remote_only: bool = False
     adaptive_only: bool = False
     test_type: str | None = Field(default=None, max_length=80)
@@ -71,6 +67,10 @@ class AssessmentResponse(BaseModel):
 
 class RecommendResponse(BaseModel):
     recommended_assessments: list[AssessmentResponse]
+    retrieval: str
+    llm_status: str
+    llm_model: str | None
+    max_duration: int | None
 
 
 @app.get("/", include_in_schema=False)
@@ -84,9 +84,11 @@ def health_check():
     semantic = app.state.index is not None
     return {
         **service.health(),
-        "mode": "semantic" if semantic else "catalog",
+        "mode": "hybrid" if semantic else "catalog",
+        "encoder": "all-MiniLM-L6-v2" if semantic else None,
+        "llm_model": rerank.MODEL if rerank.configured() else None,
         "vector_store_loaded": semantic,
-        "llm_available": app.state.reranker is not None,
+        "llm_available": rerank.configured(),
     }
 
 
@@ -94,11 +96,23 @@ def health_check():
 def recommend(request: RecommendRequest):
     try:
         records = service.recommend(
-            **request.model_dump(), vector_store=app.state.index, reranker=app.state.reranker
+            **request.model_dump(exclude={"use_llm"}),
+            vector_store=app.state.index,
+            candidate_limit=24 if request.use_llm else None,
         )
     except ValueError as exc:
         raise HTTPException(422, detail=str(exc)) from exc
-    return {"recommended_assessments": records}
+    status = "off"
+    if request.use_llm:
+        records, status = rerank.reorder(request.query, records, request.limit)
+    caps = [n for n in (request.max_duration, service._query_limit(request.query)) if n is not None]
+    return {
+        "recommended_assessments": records,
+        "retrieval": "hybrid" if app.state.index else "catalog",
+        "llm_status": status,
+        "llm_model": rerank.MODEL if status == "applied" else None,
+        "max_duration": min(caps, default=None),
+    }
 
 
 @app.get("/assessments")
