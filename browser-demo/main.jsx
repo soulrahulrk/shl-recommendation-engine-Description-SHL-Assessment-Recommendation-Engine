@@ -15,7 +15,7 @@ function Shell() {
             </div>
             {brand}
           </div>
-          <span className="sandbox">Demo</span>
+          <span className="sandbox">{location.protocol === 'file:' ? 'Offline' : 'FastAPI'}</span>
           <div className="navlinks">
             <button aria-label="Reset demo" title="Reset demo" onClick={() => reset((n) => n + 1)}>
               <RotateCcw size={16} />
@@ -44,7 +44,7 @@ function Shell() {
         <span>
           Built by <a href="https://portfoliork-gamma.vercel.app/">Rahul Kadyan</a>
         </span>
-        <span>Browser demo · Changes reset on reload</span>
+        <span>Inputs reset on reload</span>
       </footer>
     </>
   );

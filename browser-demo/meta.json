@@ -1,1 +1,7 @@
-{"id": "recommendation-engine", "repo": "shl-recommendation-engine-Description-SHL-Assessment-Recommendation-Engine", "font": "inter", "title": "SHL \u00b7 Assessment finder"}
+{
+  "id": "recommendation-engine",
+  "repo": "shl-recommendation-engine-Description-SHL-Assessment-Recommendation-Engine",
+  "font": "inter",
+  "title": "SHL \u00b7 Assessment finder",
+  "service": "shl"
+}

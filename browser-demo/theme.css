@@ -172,3 +172,139 @@ h1 {
 .entry h3 {
   overflow-wrap: anywhere;
 }
+
+.search textarea {
+  flex: 1;
+  width: 100%;
+  font:
+    500 16px/1.45 Studio,
+    sans-serif;
+  min-height: 54px;
+  max-height: 240px;
+  padding: 5px 0;
+  resize: vertical;
+}
+.search {
+  padding-block: 12px;
+  align-items: center;
+}
+.search .btn {
+  color: #fff;
+  white-space: nowrap;
+}
+.search .btn svg {
+  color: inherit;
+}
+.filters {
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  gap: 10px 20px;
+}
+.filters label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.filters select {
+  max-width: 100%;
+  font-weight: 550;
+  padding: 6px 4px;
+}
+.filters option {
+  color: var(--ink);
+  background: white;
+}
+.filters button {
+  margin-left: auto;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.filters :focus-visible,
+.suggest :focus-visible {
+  outline-color: white;
+}
+.action {
+  color: var(--accent);
+  font-weight: 600;
+}
+.list .entry .summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  color: #395469;
+}
+.doc {
+  font-weight: 700;
+  font-size: 16px;
+}
+.entry h3 {
+  font-size: 20px;
+}
+@media (max-width: 700px) {
+  .search .btn {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .filters button {
+    margin-left: 0;
+  }
+  .filters {
+    gap: 7px 18px;
+  }
+  .filters label {
+    font-size: 13px;
+    max-width: 100%;
+  }
+  .filters select {
+    max-width: calc(100% - 24px);
+  }
+  .entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 10px;
+  }
+  .entry .doc {
+    display: none;
+  }
+  .entry .tag {
+    grid-column: 1;
+  }
+  .entry .out {
+    grid-column: 2;
+  }
+  .entry h3 {
+    font-size: 17px;
+  }
+  .list .between {
+    gap: 6px;
+  }
+  .discovery {
+    padding: 20px 16px;
+  }
+  .search {
+    padding: 11px;
+  }
+  .search textarea {
+    font-size: 15px;
+    min-height: 70px;
+  }
+}
+.source-note {
+  margin: -8px 0 18px;
+}
+.entry summary {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.entry .out {
+  min-height: 40px;
+  min-width: 32px;
+  justify-content: center;
+}
+.entry p {
+  overflow-wrap: anywhere;
+}

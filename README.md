@@ -1,224 +1,45 @@
-# SHL Assessment Recommendation Engine
+# SHL Assessment Recommender
 
-An intelligent recommendation system for SHL assessments using semantic search and LLM re-ranking.
+[Open the assessment finder](https://portfoliork-gamma.vercel.app/demos/recommendation-engine.html) · [API](api.py) · [Ranking code](shl_service/) · [Setup](SETUP.md)
 
-## ✅ Requirements Checklist
+Paste a job description or a list of skills, set a time budget per assessment, and narrow the results by test type. The finder returns up to ten ranked assessments with descriptions, durations and remote support. **Browse catalog** searches names across all 377 individual test solutions.
 
-| Requirement | Status | Details |
-|------------|--------|---------|
-| Crawl SHL Catalog | ✅ Done | 377 Individual Test Solutions crawled |
-| Build Recommendation Engine | ✅ Done | Semantic search + LLM re-ranking |
-| Natural Language Query Support | ✅ Done | Text/JD input supported |
-| Return 1-10 Assessments | ✅ Done | Returns top 10 relevant assessments |
-| Assessment Name + URL | ✅ Done | Full metadata included |
-| API Endpoint (JSON) | ✅ Done | FastAPI at `/recommend` |
-| Web Frontend | ✅ Done | Streamlit app |
-| GitHub Repository | ✅ Done | Ready for submission |
-| Submission CSV | ✅ Done | `submission.csv` generated |
-| Mean Recall@10 Evaluation | ✅ Done | 22.11% with LLM reranking |
-| LLM Integration | ✅ Done | Groq Llama-3.3-70B (Free) |
-| Balanced Recommendations | ✅ Done | Hard + Soft skills mix |
+The dataset is a [December 2025 snapshot](data/catalog_enriched.json). Some original SHL links now lead to broader product pages. Check availability with SHL before using the results. This tool recommends assessments and does not evaluate applicants.
 
-## 🌟 Features
+## Start locally
 
-- **Semantic Search**: sentence-transformers embeddings (all-MiniLM-L6-v2)
-- **LLM Re-ranking**: Groq Llama-3.3-70B for intelligent re-ordering
-- **377 Assessments**: Complete SHL Individual Test Solutions catalog
-- **REST API**: FastAPI backend with OpenAPI docs
-- **Web Interface**: Streamlit frontend for testing
+In an activated Python 3.11+ environment, run
 
-## 🚀 Quick Start
-
-### 1. Clone & Install
-
-```bash
-git clone https://github.com/yourusername/shl-recommendation-engine.git
-cd shl-recommendation-engine
-
-# Create virtual environment
-python -m venv .venv
-.venv\Scripts\activate  # Windows
-# source .venv/bin/activate  # Linux/Mac
-
-# Install dependencies
-pip install -r requirements.txt
+```sh
+python -m pip install -r requirements.txt
+python -m uvicorn api:app --reload
 ```
 
-### 2. Configure API Key (Optional)
+Open [the finder](http://127.0.0.1:8000/) or the [interactive API docs](http://127.0.0.1:8000/docs). The server loads the bundled JSON catalog. The default mode needs no credentials, model downloads or external inference.
 
-For LLM re-ranking, get a **free** HuggingFace API key:
+## Query the API
 
-1. Go to https://huggingface.co and create a free account
-2. Go to **Settings** → **Access Tokens** (https://huggingface.co/settings/tokens)
-3. Click **"New token"** → Name it → Select **"Read"** → Create
-4. Copy the token (starts with `hf_...`)
-
-```bash
-# Create .env file
-echo "HF_API_KEY=hf_your_token_here" > .env
+```sh
+curl http://127.0.0.1:8000/recommend -H 'Content-Type: application/json' -d '{
+  "query":"Data analyst with Python, SQL and Excel",
+  "limit":3, "max_duration":30, "remote_only":true
+}'
 ```
 
-### 3. Run the Application
+- `POST /recommend` accepts a nonblank role or skill query up to 5,000 characters. Optional filters include `limit` from 1 to 10, `max_duration` from 1 to 600 minutes, `test_type`, `remote_only` and `adaptive_only`. Unknown durations are excluded when a time limit applies. A time range uses its upper bound.
+- The response contains `recommended_assessments`. Each entry includes a name, URL, description, estimated minutes, test types, remote support and adaptive support. A valid query can return an empty list. Invalid inputs return HTTP 422.
+- `GET /assessments?limit=50&offset=0` lists the raw catalog. `GET /health` reports the active search mode, catalog size and optional model status.
 
-**Option A: Streamlit Frontend**
-```bash
-streamlit run app.py
-```
-Opens at http://localhost:8501
+## Ranking modes
 
-**Option B: FastAPI Backend**
-```bash
-uvicorn api:app --reload
-```
-- API: http://localhost:8000
-- Docs: http://localhost:8000/docs
+The deployed **catalog** mode weights exact skill names, phrases and rarer terms in titles, test types and descriptions. It expands common synonyms, filters ineligible results, and favors coverage of multiple skills over repeated variants of one skill.
 
-## 📊 API Usage
+The optional local **semantic** mode builds a FAISS index using sentence-transformers. The optional Groq reranker can reorder retrieved records. Only URLs from the candidate list are accepted. See [setup](SETUP.md) for prerequisites and privacy considerations.
 
-### POST /recommend
+## Evaluation and source
 
-```python
-import requests
+The original training-set evaluation reported Mean Recall@10 of 20.56% for semantic retrieval and 22.11% with LLM reranking. These are historical results for that pipeline. They do not measure the new catalog mode. See [the original approach](APPROACH_DOCUMENT.md), [evaluation script](evaluate.py), [saved submission](rahul_kadyan.csv) and [API tests](test_api.py).
 
-response = requests.post("http://localhost:8000/recommend", json={
-    "query": "Looking for Java developers with team collaboration skills",
-    "top_k": 10,
-    "use_llm": True
-})
+The repository includes the React client in [browser-demo](browser-demo/) and the optional Streamlit interfaces in [app.py](app.py) and [streamlit_app.py](streamlit_app.py). Opening the HTML file directly gives offline name search. Run FastAPI for ranked results.
 
-print(response.json())
-```
-
-### Response Format
-
-```json
-{
-  "query": "Looking for Java developers...",
-  "method": "semantic+llm_rerank",
-  "recommendations": [
-    {
-      "rank": 1,
-      "assessment_name": "Core Java (Entry Level) - New",
-      "url": "https://www.shl.com/products/...",
-      "test_types": ["Knowledge & Skills"],
-      "reason": "Directly assesses Java programming skills"
-    }
-  ],
-  "processing_time_ms": 250.5
-}
-```
-
-## 🏗️ Architecture
-
-```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│  User Query     │───▶│  Semantic Search │───▶│  LLM Re-ranking │
-│  (Job Desc/URL) │    │  (FAISS + MiniLM)│    │  (Gemini Flash) │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-                                │                       │
-                                ▼                       ▼
-                       ┌──────────────────┐    ┌─────────────────┐
-                       │  Top-20 Candidates│───▶│  Top-10 Balanced│
-                       │  (by similarity)  │    │  (hard+soft mix)│
-                       └──────────────────┘    └─────────────────┘
-```
-
-## 📁 Project Structure
-
-```
-shl-recommendation-engine/
-├── api.py                        # FastAPI backend (POST /recommend, GET /health)
-├── app.py                        # Streamlit frontend
-├── pipeline.py                   # End-to-end pipeline
-├── evaluate.py                   # Evaluation script (Mean Recall@10)
-├── generate_submission.py        # Generate submission CSV
-├── submission.csv                # Predictions for test set
-├── requirements.txt              # Dependencies
-├── README.md                     # Documentation
-├── .env.example                  # Environment template
-├── data/
-│   ├── catalog_enriched.json     # 377 Individual Test Solutions
-│   ├── vector_store.faiss        # FAISS vector index
-│   └── metadata.pkl              # Test metadata
-├── src/
-│   ├── crawler.py                # Web crawler for SHL catalog
-│   └── vector_store.py           # Vector store implementation
-└── llm/
-    ├── prompt.txt                # LLM re-ranking prompt
-    └── rerank.py                 # Groq LLM re-ranking module
-```
-
-## 📈 Evaluation Results
-
-Mean Recall@10 on the training dataset:
-
-| Method | Mean Recall@10 |
-|--------|----------------|
-| Semantic Only | 20.56% |
-| **Semantic + LLM** | **22.11%** |
-
-Run evaluation:
-```bash
-python evaluate.py --dataset "Gen_AI Dataset.xlsx"
-```
-
-Generate submission:
-```bash
-python generate_submission.py --dataset "Gen_AI Dataset.xlsx" --output submission.csv
-```
-
-## 🔧 Configuration
-
-### Environment Variables
-
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `GROQ_API_KEY` | Groq API key (FREE at console.groq.com) | For LLM re-ranking |
-
-### Vector Store Settings
-
-- Model: `all-MiniLM-L6-v2` (384 dimensions)
-- Index: FAISS IndexFlatIP (cosine similarity)
-- Candidate pool: 20 for re-ranking, configurable
-
-## 📝 Assessment Types
-
-| Code | Type | Description |
-|------|------|-------------|
-| K | Knowledge & Skills | Technical/hard skills (programming, etc.) |
-| P | Personality | Personality assessments (OPQ, etc.) |
-| B | Behavioral | Behavioral competencies |
-| A | Ability | Cognitive abilities |
-| S | Simulation | Job simulations |
-
-## 🛠️ Development
-
-### Rebuild Vector Index
-
-```bash
-python -c "from src.vector_store import SHLVectorStore; s = SHLVectorStore(); s.build_index(); s.save()"
-```
-
-### Run Tests
-
-```bash
-python -m pytest tests/
-```
-
-## 📜 License
-
-MIT License
-
-## 🙏 Acknowledgments
-
-- [SHL](https://www.shl.com) for the comprehensive assessment catalog
-- [Sentence Transformers](https://www.sbert.net/) for the embedding models
-- [Groq](https://groq.com/) for providing free LLM API access
-
-## Interactive browser demo
-
-[Open SHL assessment finder](https://portfoliork-gamma.vercel.app/demos/recommendation-engine.html)
-
-Search the indexed assessment names by keyword and filter by delivery method. This lightweight catalog browser uses the saved project dataset. The full Python pipeline adds embedding search and LLM re-ranking.
-
-Open [the standalone HTML file](browser-demo/index.html) locally to try it offline. It runs entirely in the browser without a server, account or API key.
+MIT License. Catalog content and trademarks belong to SHL.

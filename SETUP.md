@@ -1,179 +1,38 @@
-# SHL Assessment Recommendation Engine - Setup Guide
+# Local setup and deployment
 
-## Quick Start
+Use Python 3.11 or later in the repository root. The production entry point is `api:app`. Vercel uses [pyproject.toml](pyproject.toml) to select it instead of the older Streamlit app.
 
-### 1. Clone the Repository
-```bash
-git clone https://github.com/YOUR_USERNAME/shl-recommendation-engine.git
-cd shl-recommendation-engine
-```
+## API and tests
 
-### 2. Install Dependencies
-```bash
-# Create virtual environment
+```sh
 python -m venv .venv
-
-# Activate virtual environment
-# Windows:
-.venv\Scripts\activate
-# Linux/Mac:
-source .venv/bin/activate
-
-# Install packages
-pip install -r requirements.txt
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+# macOS or Linux
+# source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest -q test_api.py
+python -m uvicorn api:app --reload
 ```
 
-### 3. Configure API Key
-Get a free Groq API key from https://console.groq.com/keys
+The FastAPI server serves the React client at `/` and `/finder`, OpenAPI at `/docs`, and readiness at `/health`. Deployments only need the dependencies in `requirements.txt`.
 
-Create `.env` file:
-```bash
-GROQ_API_KEY=gsk_your_api_key_here
+## Client development
+
+```sh
+cd browser-demo
+npm install
+npm run build
 ```
 
-### 4. Run the Application
+Commit the rebuilt index.html alongside client changes. Both the interface and the API use the same origin.
 
-**Option A: Streamlit Web App**
-```bash
-streamlit run app.py
-```
-Access at http://localhost:8501
+## Optional local models
 
-**Option B: FastAPI Backend**
-```bash
-uvicorn api:app --host 0.0.0.0 --port 8000
-```
-- API: http://localhost:8000
-- Docs: http://localhost:8000/docs
+Install `requirements-ml.txt` in an environment with adequate memory for PyTorch. The first semantic startup downloads the embedding model and builds the index in memory using just the individual test catalog.
 
-## Project Components
-
-### Data Pipeline
-- `src/crawler.py` - Crawl SHL catalog (already done, 377 tests)
-- `data/catalog_enriched.json` - Crawled assessment data
-- `data/vector_store.faiss` - FAISS vector index
-- `data/metadata.pkl` - Metadata for quick lookup
-
-### Recommendation System
-- `src/vector_store.py` - Vector store with semantic search
-- `llm/rerank.py` - LLM re-ranking with Groq
-- `pipeline.py` - End-to-end pipeline
-
-### Evaluation & Submission
-- `evaluate.py` - Compute Mean Recall@10
-- `generate_submission.py` - Generate predictions CSV
-- `submission.csv` - Test set predictions
-
-### APIs
-- `api.py` - FastAPI backend
-- `app.py` - Streamlit frontend
-
-## API Usage
-
-### POST /recommend
-```python
-import requests
-
-response = requests.post("http://localhost:8000/recommend", json={
-    "query": "Looking for Java developers with collaboration skills"
-})
-
-print(response.json())
-```
-
-### Response Format
-```json
-{
-  "recommended_assessments": [
-    {
-      "name": "Core Java (Entry Level)",
-      "url": "https://www.shl.com/products/...",
-      "description": "Assesses Java programming skills",
-      "test_type": ["Knowledge & Skills"],
-      "duration": 30,
-      "remote_support": "Yes",
-      "adaptive_support": "Yes"
-    }
-  ]
-}
-```
-
-## Evaluation
-
-Run evaluation on training data:
-```bash
-python evaluate.py --dataset "Gen_AI Dataset.xlsx"
-```
-
-Expected output:
-- Semantic Only: 20.56% Mean Recall@10
-- Semantic + LLM: 22.11% Mean Recall@10
-
-## Generate Submission
-
-Generate predictions for test set:
-```bash
-python generate_submission.py --dataset "Gen_AI Dataset.xlsx" --output submission.csv
-```
-
-Format: Query, Assessment_url (one row per recommendation)
-
-## Architecture
-
-```
-Query → Semantic Search (FAISS) → Top 20 Candidates
-                                        ↓
-                           LLM Re-ranking (Groq Llama-3.3-70B)
-                                        ↓
-                              Top 10 Balanced Results
-                           (Hard Skills + Soft Skills)
-```
-
-## Technologies Used
-
-- **Embeddings**: sentence-transformers (all-MiniLM-L6-v2)
-- **Vector Store**: FAISS (IndexFlatIP)
-- **LLM**: Groq (Llama-3.3-70B) - Free API
-- **Backend**: FastAPI
-- **Frontend**: Streamlit
-- **Data Processing**: pandas, BeautifulSoup
-
-## Troubleshooting
-
-### Issue: Import errors
-```bash
-pip install -r requirements.txt
-```
-
-### Issue: API key not found
-Create `.env` file with your Groq API key
-
-### Issue: Vector store not found
-The vector store files are pre-built and included in `data/` folder
-
-### Issue: Port already in use
-Change port in command:
-```bash
-uvicorn api:app --port 8001
-streamlit run app.py --server.port 8502
-```
-
-## Development
-
-### Rebuild Vector Index
-```python
-python -c "from src.vector_store import SHLVectorStore; s = SHLVectorStore(); s.build_index(); s.save()"
-```
-
-### Add New Assessments
-1. Update `data/catalog_enriched.json`
-2. Rebuild vector index
-3. Restart API
-
-## License
-
-MIT License
-
-## Contact
-
-For questions about this project, please refer to the README.md
+- Set `SHL_SEMANTIC=1` in the server process to enable embedding retrieval.
+- To rerank through Groq, explicitly set `SHL_RERANK=1` and provide `GROQ_API_KEY` through the server environment. This sends the query and candidate assessment text to Groq. Use only data you are authorized to share. Never commit the key.
+- Restart the server and inspect `/health`. If an optional component cannot initialize, the service logs a warning and continues with the available ranker. The public deployment uses catalog mode.
+- For the legacy Streamlit experience, run `python -m streamlit run streamlit_app.py` with the ML dependencies. Its configuration and prebuilt index are separate from the deployed API.
+- Run `python evaluate.py --help` to inspect the original semantic benchmark workflow.
