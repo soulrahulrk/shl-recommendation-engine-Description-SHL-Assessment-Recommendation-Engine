@@ -92,8 +92,8 @@ def reorder(query, candidates, limit, request):
         return candidates[:limit], {
             429: "rate_limited",
             401: "unauthorized",
-            403: "unavailable",
-            402: "unavailable",
+            403: "access_denied",
+            402: "gateway_billing_required",
         }.get(exc.code, "provider_error")
     except (TimeoutError, socket.timeout):
         return candidates[:limit], "timeout"
