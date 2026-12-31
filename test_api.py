@@ -95,20 +95,31 @@ def test_fallback_and_constraints(client, monkeypatch):
     assert all(r["duration"] <= 15 for r in result["recommended_assessments"])
 
 
-def test_model_cannot_add_records():
-    from shl_service.rerank import parse_order
+def test_model_cannot_add_records(client):
+    query = "A software engineer using SQL for relational databases"
+    def run(**kwargs):
+        result = client.post("/recommend", json={"query": query, **kwargs})
+        assert result.status_code == 200
+        return result.json()
 
-    assert parse_order("[2,3,1]", 3) == [1, 2, 0]
-    for s in ("[1,2,3,4]", "[2,2,1]", "error", "[0,2,1]"):
-        with pytest.raises(ValueError):
-            parse_order(s, 3)
+    first, second = run(use_llm=False), run()
+    assert first["llm_status"] == "off"
+    assert second["llm_status"] == "applied"
+    assert second["llm_model"] == "google/flan-t5-small"
+    assert any("SQL" in r["name"] for r in second["recommended_assessments"])
+    assert {x["url"] for x in first["recommended_assessments"]} == {
+        x["url"] for x in second["recommended_assessments"]
+    }
 
 
-def test_semantic_queries(client):
-    result = client.post(
-        "/recommend", json={"query": "A software engineer using SQL for relational databases"}
-    )
-    assert result.status_code == 200
-    assert result.json()["retrieval"] == "hybrid"
-    assert any("SQL" in r["name"] for r in result.json()["recommended_assessments"])
-    assert result.json()["llm_status"] == "off"
+def test_inference_failure_preserves_order(client, monkeypatch):
+    from shl_service import rerank
+
+    body = {"query": "Python and Excel", "limit": 3}
+    baseline = client.post("/recommend", json=dict(body, use_llm=False)).json()
+    def fail(*args):
+        raise RuntimeError("offline")
+    monkeypatch.setattr(rerank, "score", fail)
+    response = client.post("/recommend", json=body).json()
+    assert response["llm_status"] == "inference_failed"
+    assert response["recommended_assessments"] == baseline["recommended_assessments"]

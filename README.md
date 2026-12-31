@@ -32,13 +32,13 @@ curl http://127.0.0.1:8000/recommend -H 'Content-Type: application/json' -d '{
 
 ## Ranking modes
 
-The deployed **catalog** mode weights exact skill names, phrases and rarer terms in titles, test types and descriptions. It expands common synonyms, filters ineligible results, and favors coverage of multiple skills over repeated variants of one skill.
+The default **hybrid** search blends normalized keyword scores (70%) with MiniLM cosine similarity (30%). It embeds each role against 377 precomputed vectors, filters ineligible records, then favors coverage of distinct requested skills.
 
-The optional local **semantic** mode builds a FAISS index using sentence-transformers. The optional Groq reranker can reorder retrieved records. Only URLs from the candidate list are accepted. See [setup](SETUP.md) for prerequisites and privacy considerations.
+**AI reranking** uses the [FLAN-T5-small instruction model](data/flan/) inside the Python service. It estimates relevance from yes/no token scores, combining the model and retrieval ranks at 25% and 75%. Only the order of the ten eligible finalists can change. No generated names or links enter the results. Set `use_llm` to false for hybrid search alone. Responses report `retrieval`, `llm_model` and `llm_status`. Missing models or busy inference leave the available results usable.
 
 ## Evaluation and source
 
-The catalog ranker scored **28.22% Mean Recall@10** on the ten labeled training queries. Two queries had no expected item in the top ten. This small training set was inspected during development. A held-out evaluation is still needed to estimate performance on new roles. Reproduce the measurement with the instructions in [SETUP.md](SETUP.md).
+Mean Recall@10 rose from **28.22%** with the earlier keyword ranker to **33.11%** with hybrid retrieval on ten labeled training queries. Two queries had no expected item in the top ten. FLAN-T5 reorders those same finalists so it cannot change recall at ten. Allowing a wider pool of 16 candidates lowered recall to 31.11% in development. These are training results used for tuning. A held-out evaluation is needed to estimate performance on unseen roles. See [setup](SETUP.md) for reproduction.
 
 The original training-set evaluation reported Mean Recall@10 of 20.56% for semantic retrieval and 22.11% with LLM reranking. These are historical results for that pipeline. They do not measure the new catalog mode. See [the original approach](APPROACH_DOCUMENT.md), [evaluation script](evaluate.py), [saved submission](rahul_kadyan.csv) and [API tests](test_api.py).
 

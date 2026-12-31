@@ -47,8 +47,8 @@ class RecommendRequest(BaseModel):
     limit: int = Field(default=10, ge=1, le=10)
     max_duration: int | None = Field(default=None, ge=1, le=600)
     use_llm: bool = Field(
-        default=False,
-        description="Send a redacted job description and candidate excerpts to NVIDIA through Vercel AI Gateway for reranking.",
+        default=True,
+        description="Rerank the hybrid top ten using the local FLAN-T5 instruction model.",
     )
     remote_only: bool = False
     adaptive_only: bool = False
@@ -98,7 +98,7 @@ def recommend(request: RecommendRequest, http: Request):
         records = service.recommend(
             **request.model_dump(exclude={"use_llm"}),
             vector_store=app.state.index,
-            candidate_limit=24 if request.use_llm else None,
+            candidate_limit=10 if request.use_llm else None,
         )
     except ValueError as exc:
         raise HTTPException(422, detail=str(exc)) from exc

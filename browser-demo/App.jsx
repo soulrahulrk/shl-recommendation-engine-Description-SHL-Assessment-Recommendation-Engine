@@ -30,7 +30,7 @@ export default function App() {
   const [duration, time] = useState(''),
     [kind, filter] = useState('');
   const [submitted, submit] = useState(isFile ? null : examples[0][1]);
-  const [llm, enable] = useState(false);
+  const [llm, enable] = useState(!isFile);
   const [page, more] = useState(1);
   const browse = submitted === null;
   const query = q.trim();
@@ -74,7 +74,6 @@ export default function App() {
     more(1);
   }
   function all() {
-    enable(false);
     search('');
     time('');
     filter('');
@@ -173,7 +172,7 @@ export default function App() {
                 />{' '}
                 AI reranking
               </label>
-              <span>Optional · Sends job text to NVIDIA via Vercel. Omit personal details.</span>
+              <span>FLAN-T5 scores the shortlist on this server. No external AI service.</span>
             </div>
           )}
         </form>
@@ -205,7 +204,7 @@ export default function App() {
             {browse
               ? 'Saved catalog · Name search'
               : result.data
-                ? (result.data.llm_status === 'applied' ? 'Nemotron reranked · ' : '') +
+                ? (result.data.llm_status === 'applied' ? 'FLAN-T5 reranked · ' : '') +
                   (result.data.retrieval === 'hybrid'
                     ? 'MiniLM + keyword search'
                     : 'Keyword search') +

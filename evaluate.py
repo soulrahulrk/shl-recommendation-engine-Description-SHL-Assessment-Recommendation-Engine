@@ -295,7 +295,10 @@ if __name__ == "__main__":
                        help="Compare semantic-only vs semantic+LLM")
     
     parser.add_argument("--hybrid", action="store_true", help="Evaluate MiniLM with lexical retrieval")
+    parser.add_argument("--deployed", action="store_true", help="Evaluate hybrid search with FLAN-T5")
     args = parser.parse_args()
+    if args.deployed:
+        args.hybrid = True
     
     if args.catalog or args.hybrid:
         from shl_service import recommend
@@ -306,14 +309,20 @@ if __name__ == "__main__":
             index=SemanticIndex()
         class CatalogRanker:
             def recommend(self, query, top_k):
-                return {"recommendations": recommend(query, limit=top_k, vector_store=index), "method": "catalog"}
+                rows = recommend(query, limit=top_k, vector_store=index)
+                if args.deployed:
+                    from shl_service.rerank import reorder
+                    rows, status = reorder(query, rows, top_k)
+                    if status not in ("applied", "not_needed"):
+                        raise RuntimeError(status)
+                return {"recommendations": rows, "method": "deployed" if args.deployed else "retrieval"}
 
         records = load_ground_truth(args.dataset)
         if not records:
             parser.error("The training sheet contains no labeled queries.")
         report = evaluate_pipeline(CatalogRanker(), records, verbose=False)
         misses = sum(row["recall_at_k"] == 0 for row in report["query_results"])
-        print(f"{'Hybrid' if args.hybrid else 'Catalog'} Mean Recall@10 on {len(records)} training queries: "
+        print(f"{'Hybrid + FLAN-T5' if args.deployed else 'Hybrid' if args.hybrid else 'Catalog'} Mean Recall@10 on {len(records)} training queries: "
               f"{report['mean_recall_at_k']:.2%}. Zero-hit queries: {misses}.")
     elif args.compare:
         compare_methods(args.dataset)

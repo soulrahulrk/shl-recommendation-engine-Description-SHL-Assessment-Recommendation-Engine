@@ -34,14 +34,12 @@ Install the two spreadsheet readers and run the benchmark from the repository ro
 ```sh
 python -m pip install pandas openpyxl
 python evaluate.py --catalog
+python evaluate.py --hybrid
+python evaluate.py --deployed
 ```
 
-## Optional local models
+## Models
 
-Install `requirements-ml.txt` in an environment with adequate memory for PyTorch. The first semantic startup downloads the embedding model and builds the index in memory using just the individual test catalog.
+MiniLM and FLAN-T5-small run on CPU with the checked-in ONNX models, without external requests or model credentials. Inspect the [MiniLM files](data/minilm/) and [FLAN files](data/flan/) for provenance and licenses. Rebuild vectors after editing the catalog with `python -m shl_service.semantic`. Set `SHL_SEMANTIC=0` or `SHL_RERANK=0` to disable an inference stage and restart the server. Check /health for readiness and /recommend for per-query status.
 
-- Set `SHL_SEMANTIC=1` in the server process to enable embedding retrieval.
-- To rerank through Groq, explicitly set `SHL_RERANK=1` and provide `GROQ_API_KEY` through the server environment. This sends the query and candidate assessment text to Groq. Use only data you are authorized to share. Never commit the key.
-- Restart the server and inspect `/health`. If an optional component cannot initialize, the service logs a warning and continues with the available ranker. The public deployment uses catalog mode.
-- For the legacy Streamlit experience, run `python -m streamlit run streamlit_app.py` with the ML dependencies. Its configuration and prebuilt index are separate from the deployed API.
-- Run `python evaluate.py --help` to inspect the original semantic benchmark workflow.
+The earlier Streamlit experiments, FAISS scripts and Groq configuration use requirements-ml.txt and are separate from the live FastAPI service.
