@@ -11,12 +11,13 @@ import re
 import sys
 from pathlib import Path
 from typing import Optional
-from urllib.parse import urlparse, unquote
+from urllib.parse import unquote
 
 import pandas as pd
 
 # Fix Windows encoding
-sys.stdout.reconfigure(encoding='utf-8')
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 # Add paths
 sys.path.insert(0, str(Path(__file__).parent / "src"))
@@ -52,7 +53,7 @@ def load_ground_truth(file_path: str) -> list[dict]:
     Returns:
         List of dicts with query and expected URLs
     """
-    df = pd.read_excel(file_path, sheet_name="Train-Set")
+    df = pd.read_excel(file_path, sheet_name="Train-Set").dropna(subset=["Query", "Assessment_url"])
     
     # Group by query to collect all expected URLs
     query_to_urls = {}
@@ -284,8 +285,10 @@ if __name__ == "__main__":
     import argparse
     
     parser = argparse.ArgumentParser(description="Evaluate SHL Recommendation Engine")
-    parser.add_argument("--dataset", default="data/Gen_AI Dataset.xlsx", 
+    parser.add_argument("--dataset", default=str(Path(__file__).with_name("Gen_AI Dataset.xlsx")),
                        help="Path to evaluation dataset")
+    parser.add_argument("--catalog", action="store_true",
+                        help="Evaluate the public catalog ranker without model downloads or API calls")
     parser.add_argument("--no-llm", action="store_true",
                        help="Disable LLM re-ranking")
     parser.add_argument("--compare", action="store_true",
@@ -293,7 +296,21 @@ if __name__ == "__main__":
     
     args = parser.parse_args()
     
-    if args.compare:
+    if args.catalog:
+        from shl_service import recommend
+
+        class CatalogRanker:
+            def recommend(self, query, top_k):
+                return {"recommendations": recommend(query, limit=top_k), "method": "catalog"}
+
+        records = load_ground_truth(args.dataset)
+        if not records:
+            parser.error("The training sheet contains no labeled queries.")
+        report = evaluate_pipeline(CatalogRanker(), records, verbose=False)
+        misses = sum(row["recall_at_k"] == 0 for row in report["query_results"])
+        print(f"Catalog Mean Recall@10 on {len(records)} training queries: "
+              f"{report['mean_recall_at_k']:.2%}. Zero-hit queries: {misses}.")
+    elif args.compare:
         compare_methods(args.dataset)
     else:
         run_evaluation(args.dataset, use_llm=not args.no_llm)

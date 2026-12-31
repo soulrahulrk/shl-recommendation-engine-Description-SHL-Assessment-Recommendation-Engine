@@ -1,6 +1,7 @@
 import pytest
-from api import app
 from fastapi.testclient import TestClient
+
+from api import app
 from shl_service import recommend
 
 
@@ -56,6 +57,22 @@ def test_constraints():
 )
 def test_invalid(client, body):
     assert client.post("/recommend", json=body).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "time_budget, cap",
+    [
+        ("under an hour", 59),
+        ("one hour", 60),
+        ("half an hour", 30),
+        ("1.5 hours", 90),
+        ("under 15 minutes", 14),
+    ],
+)
+def test_natural_time_budgets(time_budget, cap):
+    from shl_service import _query_limit
+
+    assert _query_limit(time_budget) == cap
 
 
 def test_unknown_model_links_are_ignored():

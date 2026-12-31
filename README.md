@@ -1,6 +1,6 @@
 # SHL Assessment Recommender
 
-[Open the assessment finder](https://portfoliork-gamma.vercel.app/demos/recommendation-engine.html) · [API](api.py) · [Ranking code](shl_service/) · [Setup](SETUP.md)
+[Open the assessment finder](https://shl-finder-rk.vercel.app/) · [Try the API](https://shl-finder-rk.vercel.app/docs) · [Ranking code](shl_service/) · [Setup](SETUP.md)
 
 Paste a job description or a list of skills, set a time budget per assessment, and narrow the results by test type. The finder returns up to ten ranked assessments with descriptions, durations and remote support. **Browse catalog** searches names across all 377 individual test solutions.
 
@@ -37,6 +37,8 @@ The deployed **catalog** mode weights exact skill names, phrases and rarer terms
 The optional local **semantic** mode builds a FAISS index using sentence-transformers. The optional Groq reranker can reorder retrieved records. Only URLs from the candidate list are accepted. See [setup](SETUP.md) for prerequisites and privacy considerations.
 
 ## Evaluation and source
+
+The catalog ranker scored **28.22% Mean Recall@10** on the ten labeled training queries. Two queries had no expected item in the top ten. This small training set was inspected during development. A held-out evaluation is still needed to estimate performance on new roles. Reproduce the measurement with the instructions in [SETUP.md](SETUP.md).
 
 The original training-set evaluation reported Mean Recall@10 of 20.56% for semantic retrieval and 22.11% with LLM reranking. These are historical results for that pipeline. They do not measure the new catalog mode. See [the original approach](APPROACH_DOCUMENT.md), [evaluation script](evaluate.py), [saved submission](rahul_kadyan.csv) and [API tests](test_api.py).
 

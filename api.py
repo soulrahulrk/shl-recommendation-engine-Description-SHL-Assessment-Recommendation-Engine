@@ -5,11 +5,12 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import shl_service as service
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
+
+import shl_service as service
 
 ROOT = Path(__file__).resolve().parent
 log = logging.getLogger(__name__)

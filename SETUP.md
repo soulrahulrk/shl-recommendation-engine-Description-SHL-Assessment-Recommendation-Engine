@@ -27,6 +27,15 @@ npm run build
 
 Commit the rebuilt index.html alongside client changes. Both the interface and the API use the same origin.
 
+## Evaluate the public ranker
+
+Install the two spreadsheet readers and run the benchmark from the repository root. It reads the Train-Set sheet, groups expected URLs by query and averages the fraction of expected assessments in each top ten. No external model is called.
+
+```sh
+python -m pip install pandas openpyxl
+python evaluate.py --catalog
+```
+
 ## Optional local models
 
 Install `requirements-ml.txt` in an environment with adequate memory for PyTorch. The first semantic startup downloads the embedding model and builds the index in memory using just the individual test catalog.

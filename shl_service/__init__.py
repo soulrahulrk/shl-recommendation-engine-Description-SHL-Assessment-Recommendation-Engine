@@ -219,12 +219,14 @@ def _rank(query):
 
 def _query_limit(query):
     limits = []
+    text = re.sub(r"\bhalf (?:an )?hour\b", "30 minutes", query.casefold())
+    text = re.sub(r"\b(?:one|an)\s+hour\b", "60 minutes", text)
     for m in re.finditer(
-        r"\b(?:(under|less than|below)\s+)?(\d{1,3})[\s-]*(mins?|minutes?|hours?|hrs?)\b",
-        query.casefold(),
+        r"\b(?:(under|less than|below)\s+)?(\d{1,3}(?:\.\d+)?)[\s-]*(mins?|minutes?|hours?|hrs?)\b",
+        text,
     ):
-        minutes = int(m[2]) * (60 if m[3].startswith("h") else 1)
-        limits.append(minutes - int(bool(m[1])))
+        minutes = float(m[2]) * (60 if m[3].startswith("h") else 1)
+        limits.append(math.ceil(minutes) - 1 if m[1] else math.floor(minutes))
     return min(limits, default=None)
 
 
