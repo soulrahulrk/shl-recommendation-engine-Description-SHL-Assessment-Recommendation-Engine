@@ -86,7 +86,7 @@ def test_unknown_model_links_are_ignored():
 def test_fallback_and_constraints(client, monkeypatch):
     from shl_service import rerank
 
-    monkeypatch.setattr(rerank, "configured", lambda: False)
+    monkeypatch.setattr(rerank, "configured", lambda request: False)
     request = {"query": "Python and SQL", "use_llm": True, "max_duration": 15}
     result = client.post("/recommend", json=request).json()
     assert result["llm_status"] == "unavailable"

@@ -12,8 +12,19 @@ MODEL = "nvidia/nemotron-3.5-lightning-free"
 CAPACITY = threading.BoundedSemaphore(3)
 
 
-def configured():
-    return bool(os.getenv("AI_GATEWAY_API_KEY") or os.getenv("VERCEL_OIDC_TOKEN"))
+def credential(request):
+    # Runtime identity is request-scoped on Vercel. Never persist it between calls.
+    if os.getenv("VERCEL") == "1":
+        return (
+            request.headers.get("x-vercel-oidc-token")
+            or os.getenv("VERCEL_OIDC_TOKEN")
+            or os.getenv("AI_GATEWAY_API_KEY")
+        )
+    return os.getenv("AI_GATEWAY_API_KEY") or os.getenv("VERCEL_OIDC_TOKEN")
+
+
+def configured(request):
+    return bool(credential(request))
 
 
 def parse_order(text, count):
@@ -29,10 +40,10 @@ def parse_order(text, count):
     return [n - 1 for n in numbers]
 
 
-def reorder(query, candidates, limit):
+def reorder(query, candidates, limit, request):
     if len(candidates) < 2:
         return candidates[:limit], "not_needed"
-    if not configured():
+    if not configured(request):
         return candidates[:limit], "unavailable"
     if not CAPACITY.acquire(blocking=False):
         return candidates[:limit], "busy"
@@ -65,7 +76,7 @@ def reorder(query, candidates, limit):
                 },
             ],
         }
-        token = os.getenv("AI_GATEWAY_API_KEY") or os.environ["VERCEL_OIDC_TOKEN"]
+        token = credential(request)
         req = Request(
             "https://ai-gateway.vercel.sh/v1/chat/completions",
             data=json.dumps(payload).encode(),

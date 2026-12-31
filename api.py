@@ -5,7 +5,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -80,20 +80,20 @@ def finder():
 
 
 @app.get("/health")
-def health_check():
+def health_check(http: Request):
     semantic = app.state.index is not None
     return {
         **service.health(),
         "mode": "hybrid" if semantic else "catalog",
         "encoder": "all-MiniLM-L6-v2" if semantic else None,
-        "llm_model": rerank.MODEL if rerank.configured() else None,
+        "llm_model": rerank.MODEL if rerank.configured(http) else None,
         "vector_store_loaded": semantic,
-        "llm_available": rerank.configured(),
+        "llm_available": rerank.configured(http),
     }
 
 
 @app.post("/recommend", response_model=RecommendResponse)
-def recommend(request: RecommendRequest):
+def recommend(request: RecommendRequest, http: Request):
     try:
         records = service.recommend(
             **request.model_dump(exclude={"use_llm"}),
@@ -104,7 +104,7 @@ def recommend(request: RecommendRequest):
         raise HTTPException(422, detail=str(exc)) from exc
     status = "off"
     if request.use_llm:
-        records, status = rerank.reorder(request.query, records, request.limit)
+        records, status = rerank.reorder(request.query, records, request.limit, http)
     caps = [n for n in (request.max_duration, service._query_limit(request.query)) if n is not None]
     return {
         "recommended_assessments": records,
